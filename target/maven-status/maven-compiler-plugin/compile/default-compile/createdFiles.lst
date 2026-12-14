@@ -1,0 +1,14 @@
+com\library\model\IssuedBook.class
+com\library\model\Admin.class
+com\library\servlet\BookServlet.class
+com\library\dao\IssuedBookDAO.class
+com\library\dao\AdminDAO.class
+com\library\model\Student.class
+com\library\config\DBConnection.class
+com\library\util\PasswordUtil.class
+com\library\model\Book.class
+com\library\dao\StudentDAO.class
+com\library\servlet\AuthServlet.class
+com\library\dao\BookDAO.class
+com\library\util\JsonUtil.class
+com\library\servlet\LoanServlet.class

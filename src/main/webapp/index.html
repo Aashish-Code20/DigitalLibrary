@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="description" content="Digital Library Management System for Students and Librarians">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Digital Library">
+  <title>Digital Library Management System</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true">📚</span>
+      <div>
+        <h1>Digital Library</h1>
+        <p class="subtitle">Jakarta Servlets + JDBC + MySQL</p>
+      </div>
+    </div>
+    <div class="user-bar">
+      <button id="installAppBtn" class="btn secondary hidden" type="button" onclick="installPWA()">Install App</button>
+      <span id="userArea" class="user-pill">Not logged in</span>
+      <button id="logoutBtn" class="btn secondary hidden" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="notice" class="notice hidden" role="status"></div>
+
+    <!-- Authentication Section -->
+    <section id="authSection" class="auth-wrapper">
+      <div class="card auth-card">
+        <div class="tabs" role="tablist">
+          <button class="tab active" id="tabStudentLogin" onclick="switchAuthTab('studentLogin')">Student Login</button>
+          <button class="tab" id="tabStudentRegister" onclick="switchAuthTab('studentRegister')">Student Register</button>
+          <button class="tab" id="tabAdminLogin" onclick="switchAuthTab('adminLogin')">Admin Login</button>
+        </div>
+
+        <!-- Student Login Form -->
+        <form id="studentLoginForm" class="auth-form" onsubmit="studentLogin(event)">
+          <h2>Student Sign In</h2>
+          <label for="stuLoginEmail">Email</label>
+          <input id="stuLoginEmail" type="email" placeholder="student@college.edu" required>
+          <label for="stuLoginPassword">Password</label>
+          <input id="stuLoginPassword" type="password" placeholder="Enter your password" required>
+          <button type="submit" class="btn primary full">Login as Student</button>
+        </form>
+
+        <!-- Student Registration Form -->
+        <form id="studentRegisterForm" class="auth-form hidden" onsubmit="studentRegister(event)">
+          <h2>New Student Registration</h2>
+          <label for="regName">Full Name</label>
+          <input id="regName" type="text" placeholder="e.g., Aashish Sharma" required>
+          <label for="regEmail">Email</label>
+          <input id="regEmail" type="email" placeholder="e.g., aashish@college.edu" required>
+          <div class="two-col">
+            <div>
+              <label for="regRoll">Roll Number</label>
+              <input id="regRoll" type="text" placeholder="e.g., CS2026-01">
+            </div>
+            <div>
+              <label for="regDept">Department</label>
+              <input id="regDept" type="text" placeholder="e.g., Computer Science">
+            </div>
+          </div>
+          <label for="regPassword">Password (min 6 characters)</label>
+          <input id="regPassword" type="password" minlength="6" placeholder="Create password" required>
+          <button type="submit" class="btn primary full">Create Student Account</button>
+        </form>
+
+        <!-- Admin Login Form -->
+        <form id="adminLoginForm" class="auth-form hidden" onsubmit="adminLogin(event)">
+          <h2>Admin / Librarian Sign In</h2>
+          <label for="adminIdentifier">Username or Email</label>
+          <input id="adminIdentifier" type="text" placeholder="admin" required>
+          <label for="adminPassword">Password</label>
+          <input id="adminPassword" type="password" placeholder="Enter admin password" required>
+          <button type="submit" class="btn primary full">Login as Admin</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Dashboard Section (Student or Admin) -->
+    <section id="dashboardSection" class="hidden">
+      <!-- Role Banner & Stats -->
+      <div class="card welcome-card">
+        <div>
+          <h2 id="dashboardTitle">Dashboard</h2>
+          <p id="welcomeText" class="muted"></p>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">Total Titles</span>
+            <strong id="statTitles">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Available Copies</span>
+            <strong id="statAvailable">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label" id="statLoansLabel">Active Issued</span>
+            <strong id="statLoans">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Only: Add / Edit Book Panel -->
+      <div id="adminBookPanel" class="card hidden">
+        <div class="section-head">
+          <h3 id="bookFormTitle">Add New Book</h3>
+          <button id="cancelEditBtn" class="btn secondary hidden" type="button" onclick="resetBookForm()">Cancel Edit</button>
+        </div>
+        <form id="bookForm" class="book-form" onsubmit="saveBook(event)">
+          <input type="hidden" id="editBookId">
+          <div class="form-grid">
+            <div>
+              <label for="bookTitle">Book Title</label>
+              <input id="bookTitle" type="text" placeholder="e.g., Operating System Concepts" required>
+            </div>
+            <div>
+              <label for="bookAuthor">Author</label>
+              <input id="bookAuthor" type="text" placeholder="e.g., Silberschatz" required>
+            </div>
+            <div>
+              <label for="bookCategory">Category</label>
+              <input id="bookCategory" type="text" placeholder="e.g., Operating Systems" required>
+            </div>
+            <div>
+              <label for="bookQuantity">Total Quantity</label>
+              <input id="bookQuantity" type="number" min="0" value="1" required>
+            </div>
+          </div>
+          <button id="saveBookBtn" type="submit" class="btn primary">Add Book</button>
+        </form>
+      </div>
+
+      <!-- Book Catalog & Search -->
+      <div class="card">
+        <div class="section-head">
+          <h3>Library Book Catalog & Availability</h3>
+          <div class="search-bar">
+            <input id="searchInput" type="search" placeholder="Search by title, author, or category..." oninput="loadBooks()">
+            <button class="btn secondary" type="button" onclick="clearSearch()">Clear</button>
+          </div>
+        </div>
+        <div id="booksGrid" class="books-grid"></div>
+      </div>
+
+      <!-- Issued Books Section -->
+      <div class="card">
+        <div class="section-head">
+          <h3 id="loansHeading">Issued Books</h3>
+          <button class="btn secondary" type="button" onclick="loadLoans()">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr id="loansHeaderRow"></tr>
+            </thead>
+            <tbody id="loansBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
