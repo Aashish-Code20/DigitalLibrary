@@ -8,18 +8,19 @@ import java.sql.SQLException;
 import java.util.Properties;
 
 /**
- * DBConnection manages JDBC connections to the MySQL `digital_library` database.
+ * DBConnection manages JDBC connections to MySQL for both local and Railway deployments.
  *
  * Configuration priority (no database password is ever hardcoded in Java source code):
- * 1. Environment variables: DB_URL, DB_USER, DB_PASSWORD
+ * 1. Environment variables: DB_URL, DB_USER, DB_PASSWORD, and MYSQLDATABASE
+ *    (plus Railway fallbacks MYSQLHOST, MYSQLPORT, MYSQLUSER, MYSQLPASSWORD when DB_* are unset)
  * 2. JVM system properties: -Ddb.url=..., -Ddb.user=..., -Ddb.password=...
- * 3. Classpath file: src/main/resources/db.properties
+ * 3. Classpath file: src/main/resources/db.properties (for local development)
  */
 public class DBConnection {
 
-    private static final String DEFAULT_URL =
-            "jdbc:mysql://localhost:3306/digital_library?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
+    private static final String DEFAULT_LOCAL_DB = "digital_library";
     private static final String DEFAULT_USER = "root";
+    private static final String JDBC_PARAMS = "useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
 
     private static final Properties FILE_PROPS = new Properties();
 
@@ -46,11 +47,23 @@ public class DBConnection {
      * (or close it in a finally block) so connections do not leak.
      */
     public static Connection getConnection() throws SQLException {
-        String url = resolveSetting("DB_URL", "db.url", DEFAULT_URL);
-        String user = resolveSetting("DB_USER", "db.user", DEFAULT_USER);
-        String password = resolveSetting("DB_PASSWORD", "db.password", "");
+        String url = resolveJdbcUrl();
+        String user = firstNonBlank(
+                System.getenv("DB_USER"),
+                System.getenv("MYSQLUSER"),
+                System.getProperty("db.user"),
+                FILE_PROPS.getProperty("db.user"),
+                DEFAULT_USER
+        );
+        String password = firstNonBlank(
+                System.getenv("DB_PASSWORD"),
+                System.getenv("MYSQLPASSWORD"),
+                System.getProperty("db.password"),
+                FILE_PROPS.getProperty("db.password"),
+                ""
+        );
 
-        if (password == null || password.isBlank()) {
+        if (password.isBlank()) {
             throw new SQLException(
                     "MySQL password is not configured. Set DB_PASSWORD environment variable "
                             + "or enter db.password in src/main/resources/db.properties.");
@@ -59,19 +72,69 @@ public class DBConnection {
         return DriverManager.getConnection(url, user, password);
     }
 
-    private static String resolveSetting(String envKey, String propKey, String defaultValue) {
-        String envValue = System.getenv(envKey);
-        if (envValue != null && !envValue.isBlank()) {
-            return envValue.trim();
+    /**
+     * Resolves the JDBC URL using DB_URL and Railway's MYSQLDATABASE variable.
+     */
+    private static String resolveJdbcUrl() {
+        String dbName = firstNonBlank(
+                System.getenv("MYSQLDATABASE"),
+                System.getProperty("db.name"),
+                DEFAULT_LOCAL_DB
+        );
+
+        String explicitUrl = firstNonBlank(
+                System.getenv("DB_URL"),
+                System.getProperty("db.url"),
+                ""
+        );
+        if (!explicitUrl.isBlank()) {
+            return appendDatabaseIfMissing(explicitUrl, dbName);
         }
-        String sysProp = System.getProperty(propKey);
-        if (sysProp != null && !sysProp.isBlank()) {
-            return sysProp.trim();
+
+        // If running on Railway with MYSQLHOST + MYSQLDATABASE (without DB_URL), build the JDBC URL
+        String railwayHost = System.getenv("MYSQLHOST");
+        if (railwayHost != null && !railwayHost.isBlank()) {
+            String railwayPort = firstNonBlank(System.getenv("MYSQLPORT"), "3306");
+            return "jdbc:mysql://" + railwayHost.trim() + ":" + railwayPort + "/" + dbName + "?" + JDBC_PARAMS;
         }
-        String fileValue = FILE_PROPS.getProperty(propKey);
-        if (fileValue != null && !fileValue.isBlank()) {
-            return fileValue.trim();
+
+        String fileUrl = FILE_PROPS.getProperty("db.url");
+        if (fileUrl != null && !fileUrl.isBlank()) {
+            return appendDatabaseIfMissing(fileUrl.trim(), dbName);
         }
-        return defaultValue;
+
+        return "jdbc:mysql://localhost:3306/" + dbName + "?" + JDBC_PARAMS;
+    }
+
+    /**
+     * Ensures a JDBC URL like "jdbc:mysql://host:3306" or "jdbc:mysql://host:3306?useSSL=false"
+     * receives "/<MYSQLDATABASE>" if no database name is present yet.
+     */
+    private static String appendDatabaseIfMissing(String url, String dbName) {
+        int queryIdx = url.indexOf('?');
+        String base = queryIdx >= 0 ? url.substring(0, queryIdx) : url;
+        String query = queryIdx >= 0 ? url.substring(queryIdx) : "";
+
+        int schemeEnd = base.indexOf("://");
+        if (schemeEnd < 0) {
+            return url;
+        }
+        int slashIdx = base.indexOf('/', schemeEnd + 3);
+        if (slashIdx < 0) {
+            return base + "/" + dbName + query;
+        }
+        if (slashIdx == base.length() - 1) {
+            return base + dbName + query;
+        }
+        return url;
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isBlank()) {
+                return v.trim();
+            }
+        }
+        return "";
     }
 }

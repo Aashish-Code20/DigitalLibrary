@@ -1,10 +1,9 @@
--- Digital Library Management System Database Schema
--- Preserves existing `digital_library` database and `books` table.
+-- Digital Library Management System Database Schema (Railway & MySQL 8 Compatible)
+-- IMPORTANT: Does NOT run CREATE DATABASE or USE.
+-- Execute this script inside the target database selected by Railway (MYSQLDATABASE)
+-- or your local database.
 
-CREATE DATABASE IF NOT EXISTS digital_library;
-USE digital_library;
-
--- Existing books table structure (preserved without altering or deleting records)
+-- 1. Books table (matches existing local `books` structure)
 CREATE TABLE IF NOT EXISTS books (
     book_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(100),
@@ -13,7 +12,7 @@ CREATE TABLE IF NOT EXISTS books (
     quantity INT
 );
 
--- Additional table: students (for student registration and login)
+-- 2. Students table (for student registration and login)
 CREATE TABLE IF NOT EXISTS students (
     student_id INT AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
@@ -24,7 +23,7 @@ CREATE TABLE IF NOT EXISTS students (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Additional table: admins (for librarian/admin login)
+-- 3. Admins table (for librarian/admin login)
 CREATE TABLE IF NOT EXISTS admins (
     admin_id INT AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
@@ -34,7 +33,7 @@ CREATE TABLE IF NOT EXISTS admins (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Additional table: issued_books (tracks book issue and return transactions)
+-- 4. Issued books table (tracks book issue and return transactions)
 CREATE TABLE IF NOT EXISTS issued_books (
     issue_id INT AUTO_INCREMENT PRIMARY KEY,
     book_id INT NOT NULL,
@@ -48,7 +47,15 @@ CREATE TABLE IF NOT EXISTS issued_books (
     CONSTRAINT fk_issued_student FOREIGN KEY (student_id) REFERENCES students(student_id)
 );
 
--- Seed a default librarian/admin account (username: admin, password: changed to BCrypt of admin123)
--- Only inserts if 'admin' does not already exist.
+-- 5. Initial admin account (BCrypt hash; no weak default password exposed).
+-- Before logging in on a public deployment, generate your own strong BCrypt hash with:
+--   java -cp "target/classes:..." com.library.util.PasswordUtil "YourStrongPassword"
+-- and replace the hash below or run:
+--   UPDATE admins SET password_hash = '<YOUR_BCRYPT_HASH>' WHERE username = 'admin';
 INSERT IGNORE INTO admins (full_name, username, email, password_hash)
-VALUES ('Library Administrator', 'admin', 'admin@digitallibrary.local', '$2a$10$xCFEXU95XmMTPT8T3LxWaOVeRCzFkOcj6JylVxlCe9KORkLQcYK.u');
+VALUES (
+    'Library Administrator',
+    'admin',
+    'admin@digitallibrary.local',
+    '$2a$10$yEFlLck.CcVgeuAYD90kke7w.HR11MXy2yR9TaDXmkT0eL9xZ4X16'
+);
